@@ -1,0 +1,78 @@
+name: Build and Publish
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Dockerfile'
+      - 'entrypoint.sh'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 'Upstream GoldenEye-Recomp-Server commit, tag, or branch'
+        required: false
+        default: '225c64eede97e7bfec977d63bcb0cc9454bf30d7'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  # Default upstream pin — keep in sync with Dockerfile ARG UPSTREAM_REF.
+  UPSTREAM_REF: 225c64eede97e7bfec977d63bcb0cc9454bf30d7
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve upstream ref
+        id: upstream
+        run: |
+          REF="${{ github.event.inputs.upstream_ref }}"
+          if [ -z "$REF" ]; then
+            REF="${{ env.UPSTREAM_REF }}"
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "short=${REF:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+            type=raw,value=upstream-${{ steps.upstream.outputs.short }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            UPSTREAM_REF=${{ steps.upstream.outputs.ref }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

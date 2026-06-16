@@ -1,0 +1,14 @@
+# Local env overrides (copy from .env.example)
+.env
+
+# Local build artifacts
+build/
+*.o
+*.exe
+ge_server
+
+# Editor / OS cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,20 @@
+services:
+  ge-recomp-server:
+    image: ghcr.io/scdemanett/goldeneye-recomp-server-docker:latest
+    container_name: ge-recomp-server
+    restart: unless-stopped
+    environment:
+      BIND_IP: 0.0.0.0
+      PORT: ${PORT:-31000}
+    ports:
+      - "${PORT:-31000}:${PORT:-31000}/udp"
+
+    # ---------------------------------------------------------------
+    # To build locally instead of pulling from ghcr.io, comment out
+    # the `image:` line above and uncomment this block:
+    #
+    # build:
+    #   context: .
+    #   args:
+    #     UPSTREAM_REF: 225c64eede97e7bfec977d63bcb0cc9454bf30d7
+    # ---------------------------------------------------------------
